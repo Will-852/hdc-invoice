@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HDC 客戶管理</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="tab-bar">
+  <a href="index.html" class="tab-btn active" style="text-decoration:none;">← 返回發票系統</a>
+  <span class="tab-btn" style="cursor:default;color:#fff;font-weight:600;">客戶管理</span>
+</div>
+
+<!-- Main Content -->
+<div class="container">
+
+  <!-- Action Bar -->
+  <div class="section customer-action-bar">
+    <button id="addCustomerBtn" class="btn btn-primary btn-lg">+ 新增客戶</button>
+    <button id="downloadTplBtn" class="btn btn-secondary btn-lg">下載範例 Excel</button>
+    <button id="importExcelBtn" class="btn btn-secondary btn-lg">匯入客戶 Excel</button>
+    <input type="file" id="excelFileInput" accept=".xlsx,.xls" style="display:none">
+    <button id="exportExcelBtn" class="btn btn-success btn-lg">匯出客戶 Excel</button>
+  </div>
+
+  <!-- Search -->
+  <div class="section">
+    <div class="field-row">
+      <label>搜尋客戶:</label>
+      <input type="text" id="customerSearchInput" placeholder="輸入客戶名稱、電話、地址..." style="font-size:16px;padding:10px;">
+    </div>
+  </div>
+
+  <!-- Customer Count -->
+  <div class="section">
+    <p id="customerCount" style="color:#888;font-size:14px;">共 0 個客戶</p>
+  </div>
+
+  <!-- Customer Table -->
+  <div class="section" style="overflow-x:auto;">
+    <table id="customerTable" class="customer-table">
+      <thead>
+        <tr>
+          <th>客戶名稱</th>
+          <th>聯絡方式</th>
+          <th>收貨人</th>
+          <th>地址</th>
+          <th>Invoice 數量</th>
+          <th>最近日期</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="customerTableBody">
+        <!-- Rows inserted by JS -->
+      </tbody>
+    </table>
+    <p id="noCustomerMsg" style="text-align:center;color:#999;padding:40px 0;font-size:16px;display:none;">
+      未有客戶資料。請新增或匯入客戶名單。
+    </p>
+  </div>
+
+</div>
+
+<!-- Edit Modal -->
+<div id="customerModal" class="modal" style="display:none">
+  <div class="modal-content customer-modal-content">
+    <div class="modal-header">
+      <button id="closeCustomerModal" class="btn btn-danger">✕ 關閉</button>
+      <span id="modalTitle" style="color:#fff;font-size:16px;font-weight:600;padding:0 16px;">新增客戶</span>
+      <button id="saveCustomerBtn" class="btn btn-success">儲存</button>
+    </div>
+    <div class="customer-modal-body">
+      <input type="hidden" id="editCustomerId" value="">
+      <div class="field-grid">
+        <div class="field-row full-width">
+          <label>客戶名稱 *</label>
+          <input type="text" id="editCustomerName" placeholder="公司/客戶名稱" style="font-size:16px;padding:10px;">
+        </div>
+        <div class="field-row">
+          <label>聯絡方式:</label>
+          <input type="text" id="editCustomerContact" placeholder="電話/WhatsApp" style="font-size:16px;padding:10px;">
+        </div>
+        <div class="field-row">
+          <label>收貨人:</label>
+          <input type="text" id="editRecipientName" placeholder="收貨人姓名" style="font-size:16px;padding:10px;">
+        </div>
+        <div class="field-row">
+          <label>收貨人電話:</label>
+          <input type="text" id="editRecipientPhone" placeholder="電話" style="font-size:16px;padding:10px;">
+        </div>
+        <div class="field-row full-width">
+          <label>地址:</label>
+          <input type="text" id="editAddress" placeholder="送貨地址" style="font-size:16px;padding:10px;">
+        </div>
+        <div class="field-row full-width">
+          <label>備註:</label>
+          <textarea id="editNotes" rows="2" placeholder="備註" style="font-size:16px;padding:10px;"></textarea>
+        </div>
+      </div>
+
+      <!-- History (read-only) -->
+      <div id="historySection" style="margin-top:20px;display:none;">
+        <h3 style="font-size:15px;color:#2c3e50;margin-bottom:10px;">發票歷史</h3>
+        <table class="customer-table" style="font-size:13px;">
+          <thead>
+            <tr>
+              <th>Invoice 編號</th>
+              <th>日期</th>
+              <th>類型</th>
+              <th>總額</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/polyfill.js"></script>
+<script src="lib/xlsx.full.min.js"></script>
+<script src="js/customerDB.js"></script>
+<script>
+/* === Customer Management Page Controller === */
+
+document.addEventListener("DOMContentLoaded", function() {
+
+  renderCustomerTable();
+
+  // Search
+  document.getElementById("customerSearchInput").addEventListener("input", function() {
+    renderCustomerTable(this.value);
+  });
+
+  // Add customer
+  document.getElementById("addCustomerBtn").addEventListener("click", function() {
+    openCustomerModal(null);
+  });
+
+  // Download template
+  document.getElementById("downloadTplBtn").addEventListener("click", downloadCustomerTemplate);
+
+  // Import Excel
+  document.getElementById("importExcelBtn").addEventListener("click", function() {
+    document.getElementById("excelFileInput").click();
+  });
+  document.getElementById("excelFileInput").addEventListener("change", function(e) {
+    if (e.target.files.length > 0) {
+      importCustomersExcel(e.target.files[0], function() {
+        renderCustomerTable();
+      });
+      e.target.value = "";
+    }
+  });
+
+  // Export Excel
+  document.getElementById("exportExcelBtn").addEventListener("click", function() {
+    if (HDC_CUSTOMERS.length === 0) {
+      alert("未有客戶資料可以匯出。");
+      return;
+    }
+    exportCustomersExcel();
+  });
+
+  // Close modal
+  document.getElementById("closeCustomerModal").addEventListener("click", function() {
+    document.getElementById("customerModal").style.display = "none";
+  });
+
+  // Save customer
+  document.getElementById("saveCustomerBtn").addEventListener("click", function() {
+    var id = document.getElementById("editCustomerId").value;
+    var data = {
+      customerName: document.getElementById("editCustomerName").value,
+      customerContact: document.getElementById("editCustomerContact").value,
+      recipientName: document.getElementById("editRecipientName").value,
+      recipientPhone: document.getElementById("editRecipientPhone").value,
+      address: document.getElementById("editAddress").value,
+      notes: document.getElementById("editNotes").value
+    };
+
+    var result;
+    if (id) {
+      result = customerUpdate(id, data);
+    } else {
+      result = customerCreate(data);
+    }
+
+    if (result) {
+      document.getElementById("customerModal").style.display = "none";
+      renderCustomerTable(document.getElementById("customerSearchInput").value);
+    }
+  });
+
+  // Warn before closing if dirty
+  window.addEventListener("beforeunload", function(e) {
+    if (HDC_CUSTOMERS_DIRTY) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+});
+
+/* === Render Table === */
+function renderCustomerTable(query) {
+  var customers = customerSearch(query || "");
+  var tbody = document.getElementById("customerTableBody");
+  var noMsg = document.getElementById("noCustomerMsg");
+  var countEl = document.getElementById("customerCount");
+
+  tbody.innerHTML = "";
+  countEl.textContent = "共 " + HDC_CUSTOMERS.length + " 個客戶" +
+    (query ? "（顯示 " + customers.length + " 個結果）" : "");
+
+  if (customers.length === 0) {
+    noMsg.style.display = "block";
+    return;
+  }
+  noMsg.style.display = "none";
+
+  for (var i = 0; i < customers.length; i++) {
+    var c = customers[i];
+    var histCount = (c.history && c.history.length) || 0;
+    var lastDate = "";
+    if (c.history && c.history.length > 0) {
+      lastDate = c.history[c.history.length - 1].date || "";
+    }
+
+    var tr = document.createElement("tr");
+    var esc = function(v) { return String(v || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); };
+    tr.innerHTML =
+      '<td style="font-weight:600;">' + esc(c.customerName) + '</td>' +
+      '<td>' + esc(c.customerContact) + '</td>' +
+      '<td>' + esc(c.recipientName) + '</td>' +
+      '<td>' + esc(c.address) + '</td>' +
+      '<td style="text-align:center;">' + histCount + '</td>' +
+      '<td style="text-align:center;">' + esc(lastDate) + '</td>' +
+      '<td class="customer-actions-cell">' +
+        '<button class="btn btn-primary btn-sm edit-cust-btn">編輯</button> ' +
+        '<button class="btn btn-danger btn-sm del-cust-btn">刪除</button>' +
+      '</td>';
+
+    // Wire edit/delete — use IIFE to capture c
+    (function(customer) {
+      tr.querySelector(".edit-cust-btn").addEventListener("click", function() {
+        openCustomerModal(customer);
+      });
+      tr.querySelector(".del-cust-btn").addEventListener("click", function() {
+        if (confirm("確定刪除客戶「" + customer.customerName + "」？")) {
+          customerDelete(customer.id);
+          renderCustomerTable(document.getElementById("customerSearchInput").value);
+        }
+      });
+    })(c);
+
+    tbody.appendChild(tr);
+  }
+}
+
+/* === Open Modal === */
+function openCustomerModal(customer) {
+  var modal = document.getElementById("customerModal");
+  var title = document.getElementById("modalTitle");
+
+  if (customer) {
+    title.textContent = "編輯客戶";
+    document.getElementById("editCustomerId").value = customer.id;
+    document.getElementById("editCustomerName").value = customer.customerName || "";
+    document.getElementById("editCustomerContact").value = customer.customerContact || "";
+    document.getElementById("editRecipientName").value = customer.recipientName || "";
+    document.getElementById("editRecipientPhone").value = customer.recipientPhone || "";
+    document.getElementById("editAddress").value = customer.address || "";
+    document.getElementById("editNotes").value = customer.notes || "";
+
+    // Show history
+    var histSection = document.getElementById("historySection");
+    var histBody = document.getElementById("historyTableBody");
+    histBody.innerHTML = "";
+    if (customer.history && customer.history.length > 0) {
+      histSection.style.display = "block";
+      for (var h = 0; h < customer.history.length; h++) {
+        var rec = customer.history[h];
+        var htr = document.createElement("tr");
+        var esc = function(v) { return String(v || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); };
+        htr.innerHTML =
+          '<td>' + esc(rec.invoiceNo) + '</td>' +
+          '<td>' + esc(rec.date) + '</td>' +
+          '<td>' + esc(rec.type) + '</td>' +
+          '<td style="text-align:right;">$' + (rec.grandTotal || 0).toLocaleString() + '</td>';
+        histBody.appendChild(htr);
+      }
+    } else {
+      histSection.style.display = "none";
+    }
+  } else {
+    title.textContent = "新增客戶";
+    document.getElementById("editCustomerId").value = "";
+    document.getElementById("editCustomerName").value = "";
+    document.getElementById("editCustomerContact").value = "";
+    document.getElementById("editRecipientName").value = "";
+    document.getElementById("editRecipientPhone").value = "";
+    document.getElementById("editAddress").value = "";
+    document.getElementById("editNotes").value = "";
+    document.getElementById("historySection").style.display = "none";
+  }
+
+  modal.style.display = "block";
+  document.getElementById("editCustomerName").focus();
+}
+</script>
+
+</body>
+</html>

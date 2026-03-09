@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HDC Invoice System</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- Tab Navigation -->
+<div class="tab-bar">
+  <button class="tab-btn active" data-tab="invoice">Invoice 發票</button>
+  <button class="tab-btn" data-tab="quotation">Quotation 報價單</button>
+  <a href="customers.html" class="tab-btn" style="text-decoration:none;margin-left:auto;">管理客戶</a>
+</div>
+
+<!-- Main Form -->
+<div class="container">
+
+  <!-- Header Row -->
+  <div class="form-header">
+    <div class="company-info">
+      <img src="img/logo.png" alt="HDC Logo" class="company-logo">
+      <div>
+        <h2>家居(採購)中心</h2>
+        <p>HOME DECOR CENTRE</p>
+      </div>
+    </div>
+    <div class="invoice-meta">
+      <div class="field-row">
+        <label>發票單號:</label>
+        <input type="text" id="invoiceNo" placeholder="Inv250828-客戶名">
+      </div>
+      <div class="field-row">
+        <label>日期:</label>
+        <input type="date" id="invoiceDate">
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- Customer Info -->
+  <div class="section customer-section">
+    <div class="customer-section-header">
+      <button id="downloadCustomerTplBtn" class="btn btn-secondary btn-sm">下載範例 Excel</button>
+      <button id="importCustomerBtn" class="btn btn-secondary btn-sm">匯入客戶名單</button>
+      <input type="file" id="customerFileInput" accept=".xlsx,.xls" style="display:none">
+    </div>
+    <div class="field-grid">
+      <div class="field-row">
+        <label>客户:</label>
+        <input type="text" id="customerName" placeholder="公司/客戶名稱" autocomplete="off">
+      </div>
+      <div class="field-row">
+        <label>聯絡方式:</label>
+        <input type="text" id="customerContact" placeholder="電話/WhatsApp">
+      </div>
+      <div class="field-row">
+        <label>收貨人:</label>
+        <input type="text" id="recipientName" placeholder="收貨人姓名">
+      </div>
+      <div class="field-row">
+        <label>收貨人電話:</label>
+        <input type="text" id="recipientPhone" placeholder="電話">
+      </div>
+      <div class="field-row full-width">
+        <label>地址:</label>
+        <input type="text" id="address" placeholder="送貨地址">
+      </div>
+    </div>
+  </div>
+
+  <p class="bilingual-note">
+    Please check details of this delivery against your order and sign where indicated. Thank You.<br>
+    茲證明下列貨品及數量無誤. 謝謝.
+  </p>
+
+  <!-- Items Table -->
+  <div class="section">
+    <table id="itemsTable">
+      <thead>
+        <tr>
+          <th class="col-item">項目</th>
+          <th class="col-code">型號</th>
+          <th class="col-name">產品名稱</th>
+          <th class="col-desc">產品描述</th>
+          <th class="col-qty">數量</th>
+          <th class="col-unit">單位</th>
+          <th class="col-price">單價</th>
+          <th class="col-total">總價</th>
+          <th class="col-action"></th>
+        </tr>
+      </thead>
+      <tbody id="itemsBody">
+        <!-- Rows inserted by JS -->
+      </tbody>
+    </table>
+    <div class="table-actions">
+      <button id="addRowBtn" class="btn btn-secondary">+ 加行</button>
+      <button id="importCsvBtn" class="btn btn-secondary">匯入 Shopline CSV/XLSX</button>
+      <input type="file" id="csvFileInput" accept=".csv,.xlsx,.xls" style="display:none">
+    </div>
+  </div>
+
+  <!-- Amounts Section -->
+  <div class="section amounts-section">
+    <div class="amounts-grid">
+      <div class="amounts-right">
+        <div class="amount-row">
+          <label>小計:</label>
+          <span id="subtotal">$0</span>
+        </div>
+        <div class="amount-row">
+          <label>睇位/設計費:</label>
+          <input type="number" id="designFee" value="0" min="0">
+        </div>
+        <div class="amount-row">
+          <label>訂金:</label>
+          <input type="number" id="deposit" value="0" min="0">
+        </div>
+        <div class="amount-row">
+          <label>折扣:</label>
+          <input type="number" id="discount" value="0" min="0">
+        </div>
+        <div class="amount-row total-row">
+          <label>總數:</label>
+          <span id="grandTotal">$0</span>
+        </div>
+        <div class="amount-row">
+          <label>尾數:</label>
+          <span id="balance">$0</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Payment Info Section -->
+  <div class="section payment-section">
+    <h3 class="section-title">付款資料 (Payment Info)</h3>
+    <div class="field-grid">
+      <div class="field-row full-width">
+        <label>入帳銀行戶口:</label>
+        <input type="text" id="bankAccount" value="中國銀行 #012-581-2-004840-3">
+      </div>
+      <div class="field-row">
+        <label>FPS:</label>
+        <input type="text" id="fpsNo" value="165826967">
+      </div>
+      <div class="field-row">
+        <label>TEL:</label>
+        <input type="text" id="paymentTel" value="67080806">
+      </div>
+      <div class="field-row full-width">
+        <label>公司戶口名稱:</label>
+        <input type="text" id="companyAccount" value="CHUN MING CONSTRUCTION MATERIALS LIMITED">
+      </div>
+    </div>
+  </div>
+
+  <!-- Terms Section (Editable) -->
+  <div class="section terms-section">
+    <div class="terms-header">
+      <h3>備註 & 條款 (Terms)</h3>
+      <button id="toggleTerms" class="btn btn-secondary btn-sm">展開 / 收起</button>
+    </div>
+    <div id="termsPanel" class="terms-panel">
+      <div class="field-row full-width">
+        <label>備註:</label>
+        <textarea id="notes2" rows="2">此運費只限車到直缷地面，不含上樓，單一地點收費一程運費</textarea>
+      </div>
+      <div class="terms-list" id="termsList">
+        <!-- Populated by JS based on current tab -->
+      </div>
+      <div class="terms-actions">
+        <button id="addTermBtn" class="btn btn-secondary btn-sm">+ 加條款</button>
+        <button id="resetTermsBtn" class="btn btn-secondary btn-sm">重置為預設</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Action Buttons -->
+  <div class="section action-bar">
+    <button id="previewBtn" class="btn btn-primary">預覽 Invoice</button>
+    <button id="printBtn" class="btn btn-primary">列印 / PDF</button>
+    <button id="exportExcelBtn" class="btn btn-success">匯出 Excel</button>
+    <button id="importExcelBtn" class="btn btn-secondary">匯入舊 Excel</button>
+    <input type="file" id="excelFileInput" accept=".xlsx,.xls" style="display:none">
+    <button id="clearBtn" class="btn btn-danger">清空</button>
+  </div>
+
+</div>
+
+<!-- Preview Modal -->
+<div id="previewModal" class="modal" style="display:none">
+  <div class="modal-content">
+    <div class="modal-header">
+      <button id="closePreview" class="btn btn-danger">✕ 關閉</button>
+      <button id="printFromPreview" class="btn btn-primary">列印 / PDF</button>
+    </div>
+    <iframe id="previewFrame" style="width:100%;height:calc(100vh - 60px);border:none;"></iframe>
+  </div>
+</div>
+
+<input type="hidden" id="notes" value="">
+<script src="js/polyfill.js"></script>
+<script src="lib/xlsx.full.min.js"></script>
+<script src="js/calculator.js"></script>
+<script src="js/importShopline.js"></script>
+<script src="js/exportExcel.js"></script>
+<script src="js/importExcel.js"></script>
+<script src="js/preview.js"></script>
+<script src="js/logo.js"></script>
+<script src="js/customerDB.js"></script>
+<script src="js/customerAutocomplete.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>
